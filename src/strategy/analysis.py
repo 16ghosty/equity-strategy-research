@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 import matplotlib
+
 matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -64,7 +65,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", "-o", type=str, default="reports/output/analysis")
     parser.add_argument("--config", "-c", type=str, default=None)
     parser.add_argument("--capital", type=float, default=1_000_000)
-    parser.add_argument("--mode", choices=["stress", "sensitivity", "all"], default="all")
+    parser.add_argument(
+        "--mode", choices=["stress", "sensitivity", "all"], default="all"
+    )
     parser.add_argument(
         "--stress-scenario",
         choices=STRESS_SCENARIOS,
@@ -368,7 +371,9 @@ def _run_backtest(
 def _roundtrip_pnl(trades: pd.DataFrame) -> pd.DataFrame:
     """FIFO match BUY/SELL lots into realized round-trip records."""
     if trades.empty:
-        return pd.DataFrame(columns=["ticker", "open_date", "close_date", "shares", "pnl"])
+        return pd.DataFrame(
+            columns=["ticker", "open_date", "close_date", "shares", "pnl"]
+        )
 
     records = []
     for ticker, group in trades.groupby("ticker"):
@@ -389,13 +394,15 @@ def _roundtrip_pnl(trades: pd.DataFrame) -> pd.DataFrame:
                 buy_px, buy_qty, buy_dt = inventory[0]
                 matched = min(qty_to_sell, buy_qty)
                 pnl = matched * (px - buy_px)
-                records.append({
-                    "ticker": ticker,
-                    "open_date": buy_dt,
-                    "close_date": dt,
-                    "shares": matched,
-                    "pnl": pnl,
-                })
+                records.append(
+                    {
+                        "ticker": ticker,
+                        "open_date": buy_dt,
+                        "close_date": dt,
+                        "shares": matched,
+                        "pnl": pnl,
+                    }
+                )
                 qty_to_sell -= matched
                 buy_qty -= matched
                 if buy_qty <= 1e-8:
@@ -438,9 +445,12 @@ def _clone_results_with_equity(
         trades=base_results.trades.copy(),
         config=base_results.config,
         gate_failures=base_results.gate_failures.copy(),
+        gate_failure_distances=base_results.gate_failure_distances.copy(),
+        gate_input_missing=base_results.gate_input_missing.copy(),
         weights_history=(
             base_results.weights_history.copy()
-            if base_results.weights_history is not None else None
+            if base_results.weights_history is not None
+            else None
         ),
     )
 
@@ -454,7 +464,12 @@ def _apply_remove_top_winners(
     if matched.empty:
         return baseline_results, matched
 
-    winners = matched[matched["pnl"] > 0].sort_values("pnl", ascending=False).head(top_n).copy()
+    winners = (
+        matched[matched["pnl"] > 0]
+        .sort_values("pnl", ascending=False)
+        .head(top_n)
+        .copy()
+    )
     if winners.empty:
         return baseline_results, winners
 
@@ -469,7 +484,9 @@ def _apply_remove_top_winners(
     return adjusted_results, winners
 
 
-def _stress_scenario_config(base: StrategyConfig, scenario: str) -> Optional[StrategyConfig]:
+def _stress_scenario_config(
+    base: StrategyConfig, scenario: str
+) -> Optional[StrategyConfig]:
     if scenario == "baseline":
         return base
     if scenario == "double_slippage":
@@ -506,7 +523,9 @@ def _plot_stress_summary(stress_df: pd.DataFrame, output_dir: Path) -> None:
     axes[1].bar(ordered["scenario"], ordered["sharpe"], alpha=0.8, color="#6A994E")
     axes[1].set_ylabel("Sharpe")
 
-    axes[2].bar(ordered["scenario"], ordered["max_drawdown"] * 100, alpha=0.8, color="#E94F37")
+    axes[2].bar(
+        ordered["scenario"], ordered["max_drawdown"] * 100, alpha=0.8, color="#E94F37"
+    )
     axes[2].set_ylabel("Max Drawdown (%)")
     axes[2].tick_params(axis="x", rotation=25)
 
@@ -573,7 +592,9 @@ def run_stress_tests(
         if name == "remove_top10_best_trades":
             if baseline_results is None:
                 baseline_results, _ = _run_backtest(base_config, data_manager)
-            stressed_results, removed = _apply_remove_top_winners(baseline_results, top_n=10)
+            stressed_results, removed = _apply_remove_top_winners(
+                baseline_results, top_n=10
+            )
             stressed_metrics = compute_metrics(stressed_results)
             run_dir = output_dir / name
             _save_run_artifacts(
@@ -583,7 +604,9 @@ def run_stress_tests(
                 run_dir,
                 benchmark,
                 prices,
-                stock_charts_mode=(stock_charts_mode if stock_charts_all_runs else "none"),
+                stock_charts_mode=(
+                    stock_charts_mode if stock_charts_all_runs else "none"
+                ),
                 stock_chart_top_n=stock_chart_top_n,
                 stock_chart_max=stock_chart_max,
                 stock_chart_chunk_size=stock_chart_chunk_size,
@@ -643,14 +666,22 @@ def _plot_parameter_sensitivity(
         g = group.sort_values("value")
         fig, axes = plt.subplots(3, 1, figsize=(10, 12), sharex=True)
 
-        axes[0].plot(g["value"], g["cagr"] * 100, marker="o", linewidth=2, color="#2E86AB")
+        axes[0].plot(
+            g["value"], g["cagr"] * 100, marker="o", linewidth=2, color="#2E86AB"
+        )
         axes[0].set_ylabel("CAGR (%)")
         axes[0].set_title(f"Sensitivity: {param}")
 
         axes[1].plot(g["value"], g["sharpe"], marker="o", linewidth=2, color="#6A994E")
         axes[1].set_ylabel("Sharpe")
 
-        axes[2].plot(g["value"], g["max_drawdown"] * 100, marker="o", linewidth=2, color="#E94F37")
+        axes[2].plot(
+            g["value"],
+            g["max_drawdown"] * 100,
+            marker="o",
+            linewidth=2,
+            color="#E94F37",
+        )
         axes[2].set_ylabel("Max Drawdown (%)")
         axes[2].set_xlabel(param)
 
@@ -658,7 +689,9 @@ def _plot_parameter_sensitivity(
             ax.grid(True, alpha=0.3)
 
         plt.tight_layout()
-        fig.savefig(output_dir / f"sensitivity_{param}.png", dpi=150, bbox_inches="tight")
+        fig.savefig(
+            output_dir / f"sensitivity_{param}.png", dpi=150, bbox_inches="tight"
+        )
         plt.close(fig)
 
 
@@ -693,7 +726,9 @@ def run_parameter_sensitivity(
                 output_dir / run_name,
                 benchmark,
                 prices,
-                stock_charts_mode=(stock_charts_mode if stock_charts_all_runs else "none"),
+                stock_charts_mode=(
+                    stock_charts_mode if stock_charts_all_runs else "none"
+                ),
                 stock_chart_top_n=stock_chart_top_n,
                 stock_chart_max=stock_chart_max,
                 stock_chart_chunk_size=stock_chart_chunk_size,
@@ -739,7 +774,7 @@ def _render_analysis_html(
             p = output_dir / "sensitivity" / f"sensitivity_{parameter}.png"
             if p.exists():
                 sensitivity_imgs += (
-                    f'<h3>{parameter}</h3>'
+                    f"<h3>{parameter}</h3>"
                     f'<img src="sensitivity/sensitivity_{parameter}.png" alt="{parameter}">'
                 )
 

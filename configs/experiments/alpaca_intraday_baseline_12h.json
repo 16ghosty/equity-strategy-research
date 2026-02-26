@@ -1,0 +1,58 @@
+{
+  "ticker_file": "data/tickers.txt",
+  "benchmark": "SPY",
+  "start_date": "2023-01-01",
+  "end_date": "2024-12-31",
+  "data_cache_dir": "data/cache",
+
+  "universe_size": 100,
+  "lookback_dollar_vol": 30,
+  "universe_rebalance_freq": "monthly",
+
+  "liquidity_threshold": 1000000,
+  "min_price": 5.0,
+  "vol_cap": 0.6,
+  "use_vol_sizing": true,
+  "regime_ma_days": 200,
+  "regime_vol_threshold": 0.25,
+
+  "momentum_lookback": 120,
+  "momentum_skip": 5,
+
+  "top_k": 10,
+  "buffer": 25,
+  "weight_scheme": "equal",
+  "max_weight": 0.1,
+  "max_gross_exposure": 1.0,
+
+  "intraday_enabled": true,
+  "bar_size_minutes": 720,
+  "alpaca_timeframe": "12Hour",
+  "signal_timing": "bar_close",
+  "execution_delay_bars": 1,
+  "session_scope": "RTH",
+  "timezone": "America/New_York",
+  "order_type": "market",
+  "max_trades_per_day": 0,
+  "no_trade_windows": [],
+
+  "slippage_bps": 10.0,
+  "use_atr_slippage": false,
+  "atr_slippage_mult": 0.1,
+  "execution_delay": 1,
+  "rebalance_frequency": "daily",
+  "evaluate_exits_daily": false,
+  "entries_on_rebalance_only": false,
+
+  "cash_sweep_to_benchmark": true,
+  "cash_sweep_asset": "benchmark",
+  "cash_sweep_tbill_ticker": "BIL",
+  "cash_sweep_risk_off_to_cash": true,
+
+  "min_trade_weight_change": 0.0,
+  "beta_targeting_enabled": false,
+
+  "initial_capital": 1000000.0,
+  "random_seed": 42,
+  "log_level": "INFO"
+}

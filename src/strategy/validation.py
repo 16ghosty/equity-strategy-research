@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 import matplotlib
+
 matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import numpy as np
@@ -61,7 +62,9 @@ def _build_config(args: argparse.Namespace) -> StrategyConfig:
     return StrategyConfig(
         ticker_file=Path(args.tickers),
         start_date=args.training_start,
-        end_date=args.validation_end if args.validation_end else date.today().isoformat(),
+        end_date=args.validation_end
+        if args.validation_end
+        else date.today().isoformat(),
         initial_capital=args.capital,
         log_level="DEBUG" if args.verbose else "INFO",
     )
@@ -79,7 +82,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--validation-start", type=str, default="2024-01-01")
     parser.add_argument("--validation-end", type=str, default=None)
 
-    parser.add_argument("--stock-charts-mode", choices=["none", "top", "all"], default="none")
+    parser.add_argument(
+        "--stock-charts-mode", choices=["none", "top", "all"], default="none"
+    )
     parser.add_argument("--stock-chart-top-n", type=int, default=10)
     parser.add_argument("--stock-chart-max", type=int, default=None)
     parser.add_argument("--stock-chart-chunk-size", type=int, default=25)
@@ -106,7 +111,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--wandb-project", type=str, default="equity-strategy")
     parser.add_argument("--wandb-entity", type=str, default=None)
-    parser.add_argument("--wandb-mode", choices=["online", "offline", "disabled"], default="online")
+    parser.add_argument(
+        "--wandb-mode", choices=["online", "offline", "disabled"], default="online"
+    )
     parser.add_argument("--wandb-group", type=str, default="validation")
     parser.add_argument("--wandb-run-name", type=str, default=None)
     parser.add_argument("--wandb-tags", type=str, default="validation,tail-risk")
@@ -134,7 +141,9 @@ def _override_config(base: StrategyConfig, **overrides) -> StrategyConfig:
     return StrategyConfig.from_dict(d)
 
 
-def _run_backtest(config: StrategyConfig) -> tuple[BacktestResults, object, DataManager]:
+def _run_backtest(
+    config: StrategyConfig,
+) -> tuple[BacktestResults, object, DataManager]:
     data_manager = DataManager(config, YFinanceProvider(config))
     data_manager.load_data()
     results = Backtester(config).run(data_manager)
@@ -142,7 +151,9 @@ def _run_backtest(config: StrategyConfig) -> tuple[BacktestResults, object, Data
     return results, metrics, data_manager
 
 
-def _slice_results(results: BacktestResults, start: pd.Timestamp, end: pd.Timestamp) -> Optional[BacktestResults]:
+def _slice_results(
+    results: BacktestResults, start: pd.Timestamp, end: pd.Timestamp
+) -> Optional[BacktestResults]:
     """Slice results to date window and recompute daily returns consistently."""
     subset = [r for r in results.daily_results if start <= r.date <= end]
     if len(subset) < 2:
@@ -180,6 +191,8 @@ def _slice_results(results: BacktestResults, start: pd.Timestamp, end: pd.Timest
         trades=trades,
         config=results.config,
         gate_failures=results.gate_failures.copy(),
+        gate_failure_distances=results.gate_failure_distances.copy(),
+        gate_input_missing=results.gate_input_missing.copy(),
         weights_history=weights,
     )
 
@@ -240,7 +253,7 @@ def block_bootstrap_drawdown_distribution(
         synthetic: list[float] = []
         while len(synthetic) < n:
             start = int(rng.integers(0, max_start))
-            synthetic.extend(arr[start:start + block_size].tolist())
+            synthetic.extend(arr[start : start + block_size].tolist())
         sample = np.asarray(synthetic[:n], dtype=float)
 
         equity = np.cumprod(1.0 + sample)
@@ -261,7 +274,13 @@ def plot_bootstrap_drawdown_distribution(
         ax.text(0.5, 0.5, "No bootstrap data", ha="center", va="center")
         ax.set_axis_off()
     else:
-        ax.hist(distribution * 100, bins=40, alpha=0.75, color="#2E86AB", label="Bootstrap samples")
+        ax.hist(
+            distribution * 100,
+            bins=40,
+            alpha=0.75,
+            color="#2E86AB",
+            label="Bootstrap samples",
+        )
         p5 = distribution.quantile(0.05) * 100
         p50 = distribution.quantile(0.50) * 100
         p95 = distribution.quantile(0.95) * 100
@@ -389,7 +408,9 @@ def _save_phase_outputs(
             {"run": "combined_cost_vol_stress", **_numeric_metrics(stress_metrics)},
         ]
     )
-    stress_summary.to_csv(phase.phase_dir / "combined_cost_vol_stress_comparison.csv", index=False)
+    stress_summary.to_csv(
+        phase.phase_dir / "combined_cost_vol_stress_comparison.csv", index=False
+    )
 
     if wandb_settings is not None and wandb_settings.enabled:
         run = init_wandb_run(
@@ -399,8 +420,14 @@ def _save_phase_outputs(
             group=wandb_settings.group,
             tags=[*wandb_tags, phase.label],
         )
-        log_metrics(run, _numeric_metrics(phase.metrics), prefix=f"{phase.label}/baseline")
-        log_metrics(run, _numeric_metrics(stress_metrics), prefix=f"{phase.label}/combined_stress")
+        log_metrics(
+            run, _numeric_metrics(phase.metrics), prefix=f"{phase.label}/baseline"
+        )
+        log_metrics(
+            run,
+            _numeric_metrics(stress_metrics),
+            prefix=f"{phase.label}/combined_stress",
+        )
         if not crisis_df.empty:
             log_dataframe_table(run, f"{phase.label}_crisis_scorecards", crisis_df)
         log_dataframe_table(run, f"{phase.label}_stress_comparison", stress_summary)
@@ -495,7 +522,9 @@ def run_validation_suite(
 ) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    training_cfg = _override_config(base_config, start_date=training_start, end_date=training_end)
+    training_cfg = _override_config(
+        base_config, start_date=training_start, end_date=training_end
+    )
     validation_cfg = _override_config(
         base_config,
         start_date=validation_start,
@@ -510,7 +539,10 @@ def run_validation_suite(
     summaries: list[dict[str, object]] = []
     for label, cfg in phase_defs:
         results, metrics, data_manager = _run_backtest(cfg)
-        phase_dir = output_dir / f"{label}_{cfg.start_date.isoformat()}_{cfg.end_date.isoformat()}"
+        phase_dir = (
+            output_dir
+            / f"{label}_{cfg.start_date.isoformat()}_{cfg.end_date.isoformat()}"
+        )
 
         phase = PhaseRun(
             label=label,
