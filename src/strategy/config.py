@@ -15,7 +15,7 @@ import logging
 class StrategyConfig:
     """
     Central configuration for the daily gated ranked-allocation strategy.
-    
+
     Attributes:
         # Data settings
         ticker_file: Path to file containing candidate tickers (one per line)
@@ -23,12 +23,12 @@ class StrategyConfig:
         start_date: Backtest start date
         end_date: Backtest end date
         data_cache_dir: Directory for cached OHLCV data
-        
+
         # Universe settings
         universe_size: Number of stocks to select (top N by dollar volume)
         lookback_dollar_vol: Days for trailing dollar volume calculation
         universe_rebalance_freq: How often to recompute universe ('monthly')
-        
+
         # Gate thresholds
         liquidity_threshold: Minimum average dollar volume (20-day)
         min_price: Minimum stock price filter
@@ -36,11 +36,11 @@ class StrategyConfig:
         use_vol_sizing: If True, scale positions by inverse vol instead of blocking
         regime_ma_days: Moving average days for regime gate
         regime_vol_threshold: Regime gate vol threshold (annualized)
-        
+
         # Ranking settings
         momentum_lookback: Days for momentum calculation
         momentum_skip: Recent days to skip (avoid short-term reversal)
-        
+
         # Portfolio settings
         top_k: Number of positions to hold
         buffer: Exit buffer (exit if rank > top_k + buffer)
@@ -57,7 +57,7 @@ class StrategyConfig:
         drawdown_scaler_start: Drawdown level where de-risking starts (negative)
         drawdown_scaler_full: Drawdown level where minimum exposure is reached (negative)
         drawdown_scaler_min: Minimum exposure scale in deep drawdown
-        
+
         # Execution settings
         slippage_bps: Fixed slippage in basis points per trade
         use_atr_slippage: If True, use ATR-based slippage model
@@ -77,7 +77,7 @@ class StrategyConfig:
         cash_sweep_asset: Sweep asset for positive idle cash ('benchmark' or 'tbill')
         cash_sweep_tbill_ticker: T-bill proxy ticker used when cash_sweep_asset='tbill'
         cash_sweep_risk_off_to_cash: If True, keep idle cash uninvested during risk-off regime
-        
+
         min_trade_weight_change: Minimum absolute weight delta required to trade
             (no-trade band / churn filter)
         beta_targeting_enabled: If True, scale stock sleeve toward target beta regime
@@ -92,23 +92,24 @@ class StrategyConfig:
         # Backtest settings
         initial_capital: Starting portfolio value
         random_seed: Seed for reproducibility
-        
+
         # Logging
         log_level: Logging level (DEBUG, INFO, WARNING, ERROR)
+        alpaca_use_cache: Use Alpaca cache when enabled
     """
-    
+
     # Data settings
     ticker_file: Path = field(default_factory=lambda: Path("data/tickers.txt"))
     benchmark: str = "SPY"
     start_date: date = field(default_factory=lambda: date(2019, 1, 1))
     end_date: date = field(default_factory=lambda: date(2024, 12, 31))
     data_cache_dir: Path = field(default_factory=lambda: Path("data/cache"))
-    
+
     # Universe settings
     universe_size: int = 100
     lookback_dollar_vol: int = 30
     universe_rebalance_freq: Literal["monthly"] = "monthly"
-    
+
     # Gate thresholds
     liquidity_threshold: float = 1_000_000  # $1M avg daily dollar volume
     min_price: float = 5.0
@@ -116,11 +117,11 @@ class StrategyConfig:
     use_vol_sizing: bool = True  # Scale by inverse vol instead of blocking
     regime_ma_days: int = 200
     regime_vol_threshold: float = 0.25  # 25% annualized vol threshold for regime
-    
+
     # Ranking settings
     momentum_lookback: int = 120
     momentum_skip: int = 5
-    
+
     # Portfolio settings
     top_k: int = 10
     buffer: int = 25
@@ -137,7 +138,7 @@ class StrategyConfig:
     drawdown_scaler_start: float = -0.08
     drawdown_scaler_full: float = -0.20
     drawdown_scaler_min: float = 0.35
-    
+
     # Execution settings
     slippage_bps: float = 10.0
     use_atr_slippage: bool = False
@@ -166,14 +167,15 @@ class StrategyConfig:
     beta_target_step_limit: float = 0.05
     beta_target_stock_min: float = 0.0
     beta_target_stock_max: float = 1.0
-    
+
     # Backtest settings
     initial_capital: float = 1_000_000.0
     random_seed: int = 42
-    
+
     # Logging
     log_level: str = "INFO"
-    
+    alpaca_use_cache: bool = False
+
     def __post_init__(self):
         """Validate configuration after initialization."""
         # Convert string paths to Path objects
@@ -185,13 +187,13 @@ class StrategyConfig:
             self.sector_map_file = Path(self.sector_map_file)
         if isinstance(self.rebalance_weekdays, list):
             self.rebalance_weekdays = tuple(int(x) for x in self.rebalance_weekdays)
-        
+
         # Convert string dates to date objects
         if isinstance(self.start_date, str):
             self.start_date = date.fromisoformat(self.start_date)
         if isinstance(self.end_date, str):
             self.end_date = date.fromisoformat(self.end_date)
-        
+
         # Validate constraints
         assert self.universe_size > 0, "universe_size must be positive"
         assert self.top_k > 0, "top_k must be positive"
@@ -204,50 +206,75 @@ class StrategyConfig:
         assert self.beta_lookback_days >= 20, "beta_lookback_days should be at least 20"
         assert self.drawdown_scaler_full < 0, "drawdown_scaler_full must be negative"
         assert self.drawdown_scaler_start < 0, "drawdown_scaler_start must be negative"
-        assert self.drawdown_scaler_full < self.drawdown_scaler_start, \
+        assert self.drawdown_scaler_full < self.drawdown_scaler_start, (
             "drawdown_scaler_full must be lower than drawdown_scaler_start"
-        assert 0 < self.drawdown_scaler_min <= 1, "drawdown_scaler_min must be in (0, 1]"
+        )
+        assert 0 < self.drawdown_scaler_min <= 1, (
+            "drawdown_scaler_min must be in (0, 1]"
+        )
         assert self.slippage_bps >= 0, "slippage_bps must be non-negative"
         assert self.start_date < self.end_date, "start_date must be before end_date"
         assert self.execution_delay >= 1, "execution_delay must be at least 1 (t+1)"
-        assert self.rebalance_frequency in {"daily", "weekly", "custom"}, \
+        assert self.rebalance_frequency in {"daily", "weekly", "custom"}, (
             "rebalance_frequency must be 'daily', 'weekly', or 'custom'"
+        )
         assert 0 <= self.rebalance_weekday <= 4, "rebalance_weekday must be in [0, 4]"
         assert len(self.rebalance_weekdays) > 0, "rebalance_weekdays must not be empty"
-        assert all(0 <= d <= 4 for d in self.rebalance_weekdays), \
+        assert all(0 <= d <= 4 for d in self.rebalance_weekdays), (
             "rebalance_weekdays entries must be in [0, 4]"
-        assert self.bad_fills_vol_threshold >= 0, "bad_fills_vol_threshold must be non-negative"
+        )
+        assert self.bad_fills_vol_threshold >= 0, (
+            "bad_fills_vol_threshold must be non-negative"
+        )
         assert self.bad_fills_multiplier >= 1, "bad_fills_multiplier must be >= 1"
-        assert self.cash_sweep_asset in {"benchmark", "tbill"}, \
+        assert self.cash_sweep_asset in {"benchmark", "tbill"}, (
             "cash_sweep_asset must be 'benchmark' or 'tbill'"
-        assert self.min_trade_weight_change >= 0, \
+        )
+        assert self.min_trade_weight_change >= 0, (
             "min_trade_weight_change must be non-negative"
-        assert 0 <= self.beta_target_risk_on <= 1.5, "beta_target_risk_on must be in [0, 1.5]"
-        assert 0 <= self.beta_target_neutral <= 1.5, "beta_target_neutral must be in [0, 1.5]"
-        assert 0 <= self.beta_target_risk_off <= 1.5, "beta_target_risk_off must be in [0, 1.5]"
-        assert self.beta_target_hysteresis >= 0, "beta_target_hysteresis must be non-negative"
-        assert self.beta_target_step_limit >= 0, "beta_target_step_limit must be non-negative"
-        assert 0 <= self.beta_target_stock_min <= 1, \
+        )
+        assert isinstance(self.alpaca_use_cache, bool), (
+            "alpaca_use_cache must be boolean"
+        )
+        assert 0 <= self.beta_target_risk_on <= 1.5, (
+            "beta_target_risk_on must be in [0, 1.5]"
+        )
+        assert 0 <= self.beta_target_neutral <= 1.5, (
+            "beta_target_neutral must be in [0, 1.5]"
+        )
+        assert 0 <= self.beta_target_risk_off <= 1.5, (
+            "beta_target_risk_off must be in [0, 1.5]"
+        )
+        assert self.beta_target_hysteresis >= 0, (
+            "beta_target_hysteresis must be non-negative"
+        )
+        assert self.beta_target_step_limit >= 0, (
+            "beta_target_step_limit must be non-negative"
+        )
+        assert 0 <= self.beta_target_stock_min <= 1, (
             "beta_target_stock_min must be in [0, 1]"
-        assert 0 <= self.beta_target_stock_max <= 1, \
+        )
+        assert 0 <= self.beta_target_stock_max <= 1, (
             "beta_target_stock_max must be in [0, 1]"
-        assert self.beta_target_stock_min <= self.beta_target_stock_max, \
+        )
+        assert self.beta_target_stock_min <= self.beta_target_stock_max, (
             "beta_target_stock_min must be <= beta_target_stock_max"
-    
+        )
+
     def get_logger(self, name: str) -> logging.Logger:
         """Create a logger with the configured level."""
         logger = logging.getLogger(name)
         if not logger.handlers:
             handler = logging.StreamHandler()
             formatter = logging.Formatter(
-                '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-                datefmt='%Y-%m-%d %H:%M:%S'
+                "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
             )
             handler.setFormatter(formatter)
             logger.addHandler(handler)
         logger.setLevel(getattr(logging, self.log_level.upper()))
         return logger
-    
+
     def to_dict(self) -> dict:
         """Convert config to dictionary for serialization."""
         return {
@@ -274,7 +301,9 @@ class StrategyConfig:
             "max_gross_exposure": self.max_gross_exposure,
             "sector_cap_enabled": self.sector_cap_enabled,
             "sector_cap": self.sector_cap,
-            "sector_map_file": str(self.sector_map_file) if self.sector_map_file else None,
+            "sector_map_file": str(self.sector_map_file)
+            if self.sector_map_file
+            else None,
             "beta_cap_enabled": self.beta_cap_enabled,
             "beta_cap": self.beta_cap,
             "beta_lookback_days": self.beta_lookback_days,
@@ -312,8 +341,9 @@ class StrategyConfig:
             "initial_capital": self.initial_capital,
             "random_seed": self.random_seed,
             "log_level": self.log_level,
+            "alpaca_use_cache": self.alpaca_use_cache,
         }
-    
+
     @classmethod
     def from_dict(cls, d: dict) -> "StrategyConfig":
         """Create config from dictionary."""

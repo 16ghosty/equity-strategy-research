@@ -1,0 +1,4 @@
+run,CAGR,Total Return,Max Drawdown,Sharpe Ratio,Annual Volatility,Daily Turnover,Avg Positions,Trading Days,Total Costs
+alpaca_v2_baseline,12.48%,52.73%,-43.74%,0.46,46.46%,3.03%,16.0,906,"$68,157"
+alpaca_v2_baseline_cached,12.27%,51.67%,-43.74%,0.45,46.38%,3.04%,16.0,906,"$68,411"
+yfinance_baseline_2019_2024,18.76%,143.22%,-12.84%,1.10,16.91%,2.71%,16.0,"1,300","$116,701"
